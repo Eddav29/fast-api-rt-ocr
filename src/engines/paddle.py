@@ -36,6 +36,12 @@ class SharedPaddleOCR:
                 os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
                 import cv2
                 import numpy as np
+
+                # On Windows, loading Paddle before Torch can bind incompatible
+                # shared DLLs and make Torch's shm.dll fail with WinError 127.
+                import torch
+
+                torch.set_num_threads(self.cpu_threads)
                 import paddle
 
                 try:

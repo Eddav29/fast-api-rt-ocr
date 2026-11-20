@@ -10,7 +10,14 @@ from src.engines.paddle import SharedPaddleOCR
 from src.engines.registry import EngineRegistry
 
 
-def test_shared_indonesian_v6_initializes_and_warms_up_once(monkeypatch):
+@pytest.fixture(autouse=True)
+def stub_torch(monkeypatch):
+    calls = []
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(set_num_threads=calls.append))
+    return calls
+
+
+def test_shared_indonesian_v6_initializes_and_warms_up_once(monkeypatch, stub_torch):
     instances = []
 
     class Pipeline:
@@ -34,6 +41,7 @@ def test_shared_indonesian_v6_initializes_and_warms_up_once(monkeypatch):
     assert instances[0].options["ocr_version"] == "PP-OCRv6"
     assert instances[0].options["device"] == "cpu"
     assert instances[0].calls == 1
+    assert stub_torch == [2]
     reader.close()
     assert not reader.is_ready
 
