@@ -43,8 +43,10 @@ def to_gender(raw: str, conf: float) -> FieldValue | None:
 def to_marital(raw: str, conf: float) -> FieldValue | None:
     text = " ".join(raw.upper().split())
     mapping = {
-        "BELUM KAWIN": "Belum Kawin", "KAWIN": "Kawin",
-        "CERAI HIDUP": "Cerai Hidup", "CERAI MATI": "Cerai Mati",
+        "BELUM KAWIN": "Belum Kawin",
+        "KAWIN": "Kawin",
+        "CERAI HIDUP": "Cerai Hidup",
+        "CERAI MATI": "Cerai Mati",
     }
     return FieldValue(value=mapping[text], confidence=conf) if text in mapping else None
 
@@ -54,7 +56,7 @@ def split_ttl(raw: str) -> tuple[str, str]:
     match = _DATE_PATTERN.search(text)
     if match:
         date = re.sub(r"\s*[-/. ]\s*", "-", match.group())
-        return text[:match.start()].strip(" ,:-"), date
+        return text[: match.start()].strip(" ,:-"), date
     place, sep, date = text.rpartition(",")
     return (place.strip(), date.strip()) if sep else (text, "")
 

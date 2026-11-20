@@ -19,11 +19,20 @@ class ErrorCode(StrEnum):
 
 CONTRACT_FIELDS: dict[DocumentType, tuple[str, ...]] = {
     DocumentType.KTP: (
-        "nik", "nama_lengkap", "tempat_lahir", "tanggal_lahir",
-        "jenis_kelamin", "status_perkawinan", "nomor_dokumen",
+        "nik",
+        "nama_lengkap",
+        "tempat_lahir",
+        "tanggal_lahir",
+        "jenis_kelamin",
+        "status_perkawinan",
+        "nomor_dokumen",
     ),
     DocumentType.SIM: (
-        "nama_lengkap", "tempat_lahir", "tanggal_lahir", "jenis_kelamin", "nomor_dokumen",
+        "nama_lengkap",
+        "tempat_lahir",
+        "tanggal_lahir",
+        "jenis_kelamin",
+        "nomor_dokumen",
     ),
     DocumentType.KTM: ("nama_lengkap", "kampus", "nomor_dokumen"),
 }
