@@ -125,15 +125,30 @@ Respons sukses: `status`, `request_id`, `document_type`, `quality`, `fields`,
 
 | Jenis | Field kontrak |
 |---|---|
-| KTP | nik, nama_lengkap, tempat_lahir, tanggal_lahir, jenis_kelamin, status_perkawinan, nomor_dokumen |
-| SIM | nama_lengkap, tempat_lahir, tanggal_lahir, jenis_kelamin, nomor_dokumen |
-| KTM | nama_lengkap, kampus, nomor_dokumen |
+| KTP | nik, nama_lengkap, tempat_lahir, tanggal_lahir, jenis_kelamin, golongan_darah, alamat, rt_rw, kelurahan_desa, kecamatan, agama, status_perkawinan, pekerjaan, kewarganegaraan, berlaku_hingga, kota_kabupaten, provinsi, nomor_dokumen |
+| SIM | nama_lengkap, tempat_lahir, tanggal_lahir, golongan_darah, jenis_kelamin, alamat, pekerjaan, masa_berlaku, diterbitkan_oleh, golongan_sim, nomor_dokumen |
+| KTM | nama_lengkap, kampus, jurusan, masa_berlaku, nomor_dokumen |
+
+**Kontrak ini sudah direvisi** dari TDD §6.3: semua field yang dibaca model dikirim
+karena Sistem Pendataan RT menyimpannya. Amandemen §6.3 dan pemetaan Laravel perlu
+dicatat di dokumen spesifikasi; berkas TDD tidak diubah dari repository ini.
 
 `nomor_dokumen` adalah NIK/nomor SIM/NIM. Jika nomor tidak terbaca, field **tidak
 dipalsukan**: dihilangkan dari `fields` dan dicatat di `missing_fields`, seperti
 field lain. NIK hanya dikembalikan untuk KTP dan sama dengan nomor dokumennya.
-NIM alfanumerik dipertahankan. Alamat, agama, nomor KK, dan field di luar kontrak
-tidak di-OCR oleh pipeline layanan dan tidak dikembalikan.
+NIM alfanumerik dipertahankan. Nomor KK dan field di luar tabel tidak pernah
+dikembalikan. Karena kini memuat alamat, agama, dan data pribadi lain, respons
+dan log harus diperlakukan sebagai data pribadi (log layanan tetap tanpa nilai).
+
+Format nilai (usulan, selaraskan dengan Laravel): `jenis_kelamin` Laki-laki /
+Perempuan; `agama` Islam, Kristen, Katolik, Hindu, Buddha, Konghucu;
+`golongan_darah` A/B/AB/O; `kewarganegaraan` WNI/WNA; `rt_rw` `001/002`;
+`tanggal_lahir` dan `masa_berlaku` SIM berformat `YYYY-MM-DD`; `berlaku_hingga` KTP
+tanggal ISO atau `SEUMUR HIDUP`; `masa_berlaku` KTM `MM/YY`; `golongan_sim` A, B I,
+B II UMUM, dll.; `provinsi` tanpa kata "PROVINSI". Nilai enumerasi yang tidak dapat
+dicocokkan dihilangkan (masuk `missing_fields`), bukan ditebak. Teks bebas
+(alamat, pekerjaan, nama wilayah, jurusan) hanya dirapikan menjadi huruf besar;
+pencocokan fuzzy ke daftar referensi seperti di notebook belum diport.
 
 Gambar harus memiliki sisi panjang >= 800 dan sisi pendek >= 500 piksel (aturan
 TDD). Untuk uji lokal dengan gambar lebih kecil, turunkan lewat environment
@@ -206,9 +221,9 @@ karena sampelnya 647x425):
 
 | Sampel | Hasil |
 |---|---|
-| KTP | 200 ok, 7 field kontrak, sekitar 6 detik |
-| SIM | 200 ok, **0 field**: pada sampel ini YOLO hanya menemukan alamat dan kartu |
-| KTM | 200 ok, 3 field, sekitar 4 detik (sebelumnya `quality_failed` blur dan 58 detik) |
+| KTP | 200 ok, 18 dari 18 field kontrak, sekitar 16 detik (sekitar 1 detik per ROI) |
+| SIM | 200 ok, **1 field** (alamat): pada sampel ini YOLO hanya menemukan alamat dan kartu |
+| KTM | 200 ok, 5 dari 5 field, sekitar 6 detik (sebelumnya `quality_failed` blur dan 58 detik) |
 
 Pada sampel SIM, detektor kartu memotong sebagian kartu (rasio kotak 2,1 padahal
 kartu SIM sekitar 1,6) sehingga sebagian besar field hilang, dengan logika yang
