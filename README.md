@@ -1,0 +1,219 @@
+# FastAPI OCR — KTP / SIM / KTM
+
+Layanan FastAPI tanpa database untuk `POST /v1/ocr/extract`. Inferensi memakai
+bobot YOLO lokal per jenis dokumen dan **satu PaddleOCR Indonesia PP-OCRv6 per
+worker**. Semua proses gambar dan OCR berlangsung lokal; gambar tidak dikirim
+ke penyedia model.
+
+## Arsitektur MVC untuk API JSON
+
+```text
+src/
+  main.py                 # app factory, lifespan, health, metadata request
+  auth.py                 # X-Service-Key, constant-time comparison
+  config.py               # konfigurasi aplikasi dan secret
+  models.py               # model Pydantic dasar
+  exceptions.py           # handler error seragam tanpa data dokumen
+  ocr/
+    router.py             # pemetaan URL
+    controller.py         # controller HTTP / dependency injection
+    schemas.py            # model kontrak request/response
+    views.py              # presentasi respons JSON, bukan template HTML
+    service.py            # orkestrasi kualitas, limiter, engine, adapter
+    dependencies.py       # decode gambar dan validasi dimensi
+    upload.py             # multipart terbatas, di memori
+    limiter.py            # satu inferensi per worker, tanpa antrean
+    quality.py            # Laplacian dan intensitas
+    normalizers.py        # NIK, tanggal, gender, status perkawinan
+    constants.py
+    config.py
+    exceptions.py
+  engines/
+    registry.py           # pemuatan, readiness, lifecycle
+    paddle.py             # shared PaddleOCR id / PP-OCRv6
+    yolo.py                # deteksi kartu dan ROI field kontrak
+    preprocessing.py
+    adapters.py           # alias label YOLO dan utilitas adapter
+    base.py
+    config.py
+    ktp/{pipeline,adapter}.py
+    sim/{pipeline,adapter}.py
+    ktm/{pipeline,adapter}.py
+```
+
+Bobot YOLO yang digunakan, **bukan bagian dari Git**:
+
+- `model/ktp/weights/best.pt` — bukan `last.pt`.
+- `model/sim/best_sim_yolo26n.pt`.
+- `model/ktm/best_ktm_yolo26n.pt`.
+
+Ketiga notebook melatih YOLO untuk lokasi field. PaddleOCR adalah pembaca teks
+pretrained. Sesuai keputusan konfigurasi bersama, seluruh engine memakai
+`PaddleOCR(lang="id", ocr_version="PP-OCRv6")`, dengan
+`PP-OCRv6_medium_rec` yang juga dipilih jalur utama notebook KTP. Layanan memakai
+pipeline lengkap agar ROI dengan beberapa baris tetap dapat dibaca. Ini bukan
+mode `TextRecognition` recognition-only notebook KTP, dan bukan lagi PP-OCRv4
+bahasa Inggris notebook KTM; waktu proses dan hasil SIM/KTM perlu dievaluasi ulang.
+
+Versi paket `paddleocr==3.7.0` berbeda dari versi model `PP-OCRv6`.
+Bobot deteksi/pengenal teks Paddle diunduh saat persiapan awal dan dicache oleh
+PaddleX, umumnya pada `~/.paddlex/official_models/`. Download awal memerlukan
+internet ke penyedia model dan harus diselesaikan sebelum deployment offline.
+Foto pengujian tidak diperlukan untuk download atau warm-up (warm-up sintetis).
+
+## Setup: jalankan dari root proyek
+
+Python 3.12. Gunakan `.venv` untuk Python dan paket saja. Repository Git berada
+di root `fast-api/`, bukan di `.venv/`.
+
+### Windows PowerShell
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements/prod.txt -r requirements/dev.txt
+Copy-Item .env.example .env
+```
+
+Isi `OCR_SERVICE_KEY` pada `.env` dengan kunci acak yang kuat; jangan gunakan
+kunci contoh dan jangan commit `.env`. Contoh pembuatan kunci:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Setelah konfigurasi siap:
+
+```powershell
+$env:OMP_NUM_THREADS = "2"
+python -m uvicorn src.main:app --host 127.0.0.1 --port 8001 --workers 2
+```
+
+Jika tidak mengaktifkan environment, gunakan interpreter
+`.\.venv\Scripts\python.exe` sebagai pengganti `python`.
+
+### Linux / shell POSIX
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements/prod.txt -r requirements/dev.txt
+cp .env.example .env
+# Isi OCR_SERVICE_KEY sebelum menjalankan layanan.
+OMP_NUM_THREADS=2 python -m uvicorn src.main:app --host 127.0.0.1 --port 8001 --workers 2
+```
+
+`ENVIRONMENT=local` atau `staging` mengaktifkan `/docs` dan `/openapi.json`.
+Production mematikan keduanya. Kunci kosong membuat startup gagal.
+`GET /health` mengembalikan status engine; readiness terganggu menghasilkan 503.
+Pemuatan tiga YOLO dan Paddle hanya satu kali per worker, dengan warm-up.
+Pada Windows, Torch sengaja diimpor sebelum Paddle untuk mencegah konflik DLL.
+
+## Kontrak API
+
+Permintaan multipart:
+
+- Header wajib: `X-Service-Key`.
+- Header opsional: `X-Request-Id`, 1–128 karakter aman; nilai tidak valid diganti UUID.
+- `document_type`: `KTP`, `SIM`, atau `KTM` (case-sensitive).
+- `file`: gambar yang benar-benar dapat didecode; `Content-Type` tidak dipercaya.
+
+Respons sukses: `status`, `request_id`, `document_type`, `quality`, `fields`,
+`missing_fields`, `processing_ms`. Setiap field memiliki `value` dan `confidence`.
+
+| Jenis | Field kontrak |
+|---|---|
+| KTP | nik, nama_lengkap, tempat_lahir, tanggal_lahir, jenis_kelamin, status_perkawinan, nomor_dokumen |
+| SIM | nama_lengkap, tempat_lahir, tanggal_lahir, jenis_kelamin, nomor_dokumen |
+| KTM | nama_lengkap, kampus, nomor_dokumen |
+
+`nomor_dokumen` adalah NIK/nomor SIM/NIM. Jika nomor tidak terbaca, field **tidak
+dipalsukan**: dihilangkan dari `fields` dan dicatat di `missing_fields`, seperti
+field lain. NIK hanya dikembalikan untuk KTP dan sama dengan nomor dokumennya.
+NIM alfanumerik dipertahankan. Alamat, agama, nomor KK, dan field di luar kontrak
+tidak di-OCR oleh pipeline layanan dan tidak dikembalikan.
+
+Gambar harus memiliki sisi panjang >= 800 dan sisi pendek >= 500 piksel.
+Default batas file 5.500.000 byte dan resolusi maksimum 20 juta piksel.
+Multipart dibatasi saat streaming dan tidak boleh rollover ke disk.
+
+Kualitas gagal menghasilkan HTTP 200 `quality_failed`, `fields={}`, dengan alasan
+`blur`, `too_dark`, atau `too_bright`. Threshold awal **belum terkalibrasi**.
+Tidak ada retry internal.
+
+| HTTP | Kode |
+|---|---|
+| 401 | unauthorized |
+| 413 | file_too_large |
+| 415 | unsupported_media |
+| 422 | invalid_request |
+| 503 | service_busy, dengan Retry-After |
+| 504 | ocr_timeout |
+| 500 | internal_error |
+
+Satu OCR per worker, tanpa antrean. Respons 504 diberikan setelah 25 detik, tetapi
+thread CPU tidak dapat dihentikan paksa. Worker tetap sibuk sampai inferensi lama
+benar-benar selesai. Shutdown menunggu thread sebelum melepas model.
+
+## Pengujian dan privasi
+
+```sh
+python -m pytest -q
+python -m ruff check src tests scripts
+python -m ruff format --check src tests scripts
+```
+
+Unit/API tests memakai data sintetis dan engine palsu, tanpa model atau foto
+pribadi. Smoke test asli bersifat opt-in:
+
+```sh
+python -m scripts.smoke_test
+python -m scripts.smoke_test --engine-only
+```
+
+Letakkan sampel privat **hanya secara lokal** di:
+
+```text
+tests/test-images/ktp.jpg
+tests/test-images/sim_example.jpg
+tests/test-images/ktm.jpg
+```
+
+Seluruh direktori diabaikan Git, termasuk format lain selain JPG. `model/`,
+`ipynb/`, `.venv/`, dan `.env` juga diabaikan. Notebook tidak di-commit karena
+output sel bisa memuat gambar atau teks identitas. Jangan menggunakan
+`git add -f` untuk direktori ini.
+
+Smoke test mematikan output Python/native backend, tidak mencetak respons OCR,
+dan hanya menampilkan metadata. Tidak ada gambar, crop, atau hasil OCR yang
+disimpan. `--engine-only` menguji inferensi secara serial tanpa kebijakan HTTP
+ukuran/kualitas/timeout agar keterbatasan model dapat dibedakan dari penolakan API;
+mode ini **tidak mengubah konfigurasi layanan**, dan melaporkan apakah durasinya
+melewati anggaran API. Exit code 1 berarti ada sampel gagal/tidak lengkap, bukan
+alasan untuk menurunkan validasi produksi.
+
+### Hasil smoke lokal awal (bukan pengukuran akurasi)
+
+| Sampel | Endpoint asli | Uji engine langsung |
+|---|---|---|
+| KTP | 200 ok, 7 field, sekitar 13 detik | 7 field, sekitar 16 detik |
+| SIM | 422: gambar 647x425, di bawah minimum | Tidak ada field kontrak terdeteksi; YOLO hanya mendeteksi kartu dan alamat |
+| KTM | 200 quality_failed: blur | 3 field, sekitar 58 detik, **di atas anggaran 25 detik** |
+
+Ketiga model berhasil dimuat. Startup cache hangat sekitar 50 detik dan RSS satu
+worker setelah load sekitar 842–844 MiB pada mesin pengujian. Ini **bukan peak
+RAM** saat inferensi dan bukan pengukuran dua worker. Angka bergantung perangkat.
+Tidak ada ground truth teranotasi yang dibandingkan, sehingga kelengkapan field
+bukan bukti kebenaran isinya.
+
+**Belum siap dinyatakan lulus rilis untuk ketiga dokumen:** perlu sampel SIM
+resolusi memadai, evaluasi deteksi SIM, kalibrasi blur KTM dari dataset nyata,
+serta optimasi/perangkat yang membuat PP-OCRv6 memenuhi batas waktu. Jangan
+menaikkan timeout atau menurunkan ambang kualitas semata agar smoke test lulus.
+
+## Batas lingkup
+
+Tidak ada perubahan Laravel atau database. Amandemen TDD untuk pergantian
+Tesseract menjadi YOLO/PaddleOCR dan payload health masih harus disetujui di
+dokumen spesifikasi eksternal. Threshold kualitas, akurasi, peak RAM dua worker,
+dan integrasi dengan pemanggil bukan hal yang dapat dipastikan hanya dari unit test.
