@@ -1,4 +1,4 @@
-"""One explicitly owned PaddleOCR v3 pipeline per registry/worker."""
+"""Shared Indonesian PP-OCRv6, matching the KTP notebook's recognition model."""
 
 from __future__ import annotations
 
@@ -34,6 +34,7 @@ class SharedPaddleOCR:
                 ):
                     os.environ.setdefault(flag, "0")
                 os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
+                import cv2
                 import numpy as np
                 import paddle
 
@@ -46,8 +47,8 @@ class SharedPaddleOCR:
                 from paddleocr import PaddleOCR
 
                 pipeline = PaddleOCR(
-                    lang="en",
-                    ocr_version="PP-OCRv4",
+                    lang="id",
+                    ocr_version="PP-OCRv6",
                     device="cpu",
                     enable_mkldnn=False,
                     cpu_threads=self.cpu_threads,
@@ -55,8 +56,19 @@ class SharedPaddleOCR:
                     use_doc_unwarping=False,
                     use_textline_orientation=False,
                 )
-                # Consume predict's iterator: calling it alone may not execute work.
-                self._parse(pipeline.predict(np.full((64, 320, 3), 255, dtype=np.uint8)))
+                # A blank image can skip recognition entirely. Synthetic text warms
+                # both detection and recognition without touching private samples.
+                warmup = np.full((96, 480, 3), 255, dtype=np.uint8)
+                cv2.putText(
+                    warmup,
+                    "CONTOH 0123456789",
+                    (12, 60),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    1.0,
+                    (0, 0, 0),
+                    2,
+                )
+                self._parse(pipeline.predict(warmup))
                 self._pipeline = pipeline
             except Exception:
                 raise EngineLoadError(

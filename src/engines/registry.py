@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from src.ocr.constants import DocumentType
 
-from .base import OcrEngine
+from .base import EngineLoadError, OcrEngine
 from .config import EngineSettings
 from .ktm.pipeline import KTMEngine
 from .ktp.pipeline import KTPEngine
@@ -31,6 +31,10 @@ class EngineRegistry:
         """Idempotent, fail-fast startup; discard partial state on failure."""
         with self._lock:
             try:
+                for document in self._engines:
+                    path = getattr(self.settings, f"{document.lower()}_weights_path")
+                    if not path.is_file():
+                        raise EngineLoadError(f"{document} weights missing; check weights path")
                 self._paddle.load()
                 for engine in self._engines.values():
                     engine.load()
