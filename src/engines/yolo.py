@@ -10,6 +10,8 @@ from src.engines.config import EngineSettings
 from src.engines.paddle import SharedPaddleOCR
 from src.engines.preprocessing import (
     crop,
+    crop_ocr_field,
+    is_tiny_ocr_field,
     prepare_adaptive_roi,
     prepare_ktm_roi,
     prepare_sim_card,
@@ -149,13 +151,15 @@ class YoloOcrEngine:
                     roi = (
                         crop(card, box, 0.03, 0.05)
                         if self.DOCUMENT == "KTM"
-                        else crop(card, box, pixels=3)
+                        else crop_ocr_field(card, box, self.DOCUMENT, field)
                     )
                     if roi is not None:
                         prepared = (
                             prepare_ktm_roi(roi, field)
                             if self.DOCUMENT == "KTM"
-                            else prepare_adaptive_roi(roi)
+                            else prepare_adaptive_roi(
+                                roi, is_tiny=is_tiny_ocr_field(self.DOCUMENT, field)
+                            )
                         )
                         raw[field] = self._paddle.read(prepared)
                 return raw

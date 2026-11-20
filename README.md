@@ -136,6 +136,7 @@ dicatat di dokumen spesifikasi; berkas TDD tidak diubah dari repository ini.
 `nomor_dokumen` adalah NIK/nomor SIM/NIM. Jika nomor tidak terbaca, field **tidak
 dipalsukan**: dihilangkan dari `fields` dan dicatat di `missing_fields`, seperti
 field lain. NIK hanya dikembalikan untuk KTP dan sama dengan nomor dokumennya.
+NIK dengan jumlah digit selain 16 dihilangkan; digit yang hilang tidak ditebak.
 NIM alfanumerik dipertahankan. Nomor KK dan field di luar tabel tidak pernah
 dikembalikan. Karena kini memuat alamat, agama, dan data pribadi lain, respons
 dan log harus diperlakukan sebagai data pribadi (log layanan tetap tanpa nilai).
@@ -160,7 +161,8 @@ Kualitas gagal menghasilkan HTTP 200 `quality_failed`, `fields={}`, dengan alasa
 `blur`, `too_dark`, atau `too_bright`. Ketajaman diukur (variansi Laplacian) pada
 gambar yang dinormalkan ke sisi panjang 1000 piksel, karena nilai pada resolusi
 asli turun drastis untuk foto kamera 12-16 MP dan menandai foto tajam sebagai
-`blur`. Threshold awal **belum terkalibrasi**; ubah lewat `BLUR_MIN_LAPLACIAN_VAR`,
+`blur`. Ambang awal Laplacian disetel ke 25 agar tidak terlalu ketat untuk kartu
+yang sedikit lembut; nilai ini **belum dikalibrasi pada foto lapangan**. Ubah lewat `BLUR_MIN_LAPLACIAN_VAR`,
 `DARK_MAX_MEAN`, `BRIGHT_MIN_MEAN` bila perlu. Tidak ada retry internal.
 
 | HTTP | Kode |
@@ -241,9 +243,3 @@ kualitas dari banyak sampel (KTM uji berada tipis di atas ambang blur dan
 rerata terang), dan evaluasi akurasi per field dengan ground truth. Jangan
 menurunkan ambang kualitas semata agar smoke test lulus.
 
-## Batas lingkup
-
-Tidak ada perubahan Laravel atau database. Amandemen TDD untuk pergantian
-Tesseract menjadi YOLO/PaddleOCR dan payload health masih harus disetujui di
-dokumen spesifikasi eksternal. Threshold kualitas, akurasi, peak RAM dua worker,
-dan integrasi dengan pemanggil bukan hal yang dapat dipastikan hanya dari unit test.

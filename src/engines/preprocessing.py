@@ -41,6 +41,27 @@ def crop(image, xyxy, pad_x=0.0, pad_y=0.0, pixels=0):
     return image[top:bottom, left:right].copy()
 
 
+def crop_ocr_field(image, xyxy, document, field):
+    padding = {
+        ("KTP", "nik"): (0.08, 0.12),
+        ("KTP", "rt_rw"): (0.10, 0.18),
+        ("SIM", "no_sim"): (0.08, 0.12),
+        ("SIM", "golongan_darah,jenis_kelamin"): (0.08, 0.15),
+    }.get((document, field))
+    if padding:
+        return crop(image, xyxy, pad_x=padding[0], pad_y=padding[1], pixels=3)
+    return crop(image, xyxy, pixels=3)
+
+
+def is_tiny_ocr_field(document, field):
+    return (document, field) in {
+        ("KTP", "nik"),
+        ("KTP", "rt_rw"),
+        ("SIM", "no_sim"),
+        ("SIM", "golongan_darah,jenis_kelamin"),
+    }
+
+
 def _clahe(image, clip, grid):
     import cv2
 

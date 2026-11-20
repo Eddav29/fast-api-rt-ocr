@@ -50,7 +50,7 @@ class FakeEngine:
             "kota_kabupaten": RawField("KOTA CONTOH", 0.9),
             "provinsi": RawField("PROVINSI JAWA CONTOH", 0.9),
             "masa_berlaku": RawField("31-01-2030", 0.9),
-            "diterbitkan_oleh": RawField("POLRES CONTOH", 0.9),
+            "diterbitkan_oleh": RawField("JATIM", 0.9),
             "golongan_sim": RawField("B I", 0.9),
             "jurusan": RawField("TEKNIK CONTOH", 0.9),
         }

@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from src.config import Config
+from src.engines.base import RawField
 from src.main import create_app
 from src.ocr.constants import CONTRACT_FIELDS, DocumentType
 from src.ocr.schemas import FieldValue
@@ -184,6 +185,33 @@ async def test_missing_and_whitelist_final_defense(client, registry, image_bytes
     response = await post(client, image_bytes)
     assert response.json()["fields"] == {}
     assert response.json()["missing_fields"] == list(CONTRACT_FIELDS[DocumentType.KTP])
+
+
+async def test_sim_name_containing_birth_date_is_omitted(client, registry, image_bytes):
+    engine = registry.get_engine(DocumentType.SIM)
+    original_extract = engine.extract
+
+    def extract_with_ttl_as_name(image):
+        fields = original_extract(image)
+        fields["nama_lengkap"] = RawField("LAMONGAN 23-06-1089", 0.801)
+        return fields
+
+    engine.extract = extract_with_ttl_as_name
+    response = await post(client, image_bytes, "SIM")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert "nama_lengkap" not in data["fields"]
+    assert "nama_lengkap" in data["missing_fields"]
+
+
+async def test_ocr_log_contains_only_detected_field_names(client, image_bytes, caplog):
+    with caplog.at_level(logging.INFO):
+        response = await post(client, image_bytes, "SIM")
+
+    assert response.status_code == 200
+    assert "detected_fields=" in caplog.text
+    assert "CONTOH SINTETIS" not in caplog.text
 
 
 async def test_request_id_forwarded_and_sanitized(client, image_bytes):

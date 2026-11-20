@@ -40,7 +40,14 @@ class OcrService:
             )
 
         def extract_and_adapt():
-            return engine.adapt(engine.extract(image))
+            raw = engine.extract(image)
+            logger.info(
+                "ocr id=%s doc=%s detected_fields=%s",
+                request_id,
+                document_type,
+                ",".join(sorted(raw)),
+            )
+            return engine.adapt(raw)
 
         adapted = await self.limiter.run_exclusive(extract_and_adapt)
         allowed = CONTRACT_FIELDS[document_type]

@@ -1,5 +1,6 @@
 import pytest
 
+from src.engines.adapters import label_lookup
 from src.engines.base import RawField
 from src.engines.config import EngineSettings
 from src.engines.ktm.adapter import adapt as adapt_ktm
@@ -97,7 +98,7 @@ def test_sim_all_fields_from_combined_labels():
             "alamat": RawField("4. jl contoh", 0.8),
             "pekerjaan": RawField("5. pelajar/mahasiswa", 0.8),
             "masa_berlaku": RawField("6. 17-05-2030", 0.8),
-            "diterbitkan_oleh": RawField("polres contoh", 0.8),
+            "diterbitkan_oleh": RawField("JAT1M", 0.8),
             "golongan_sim": RawField("B1", 0.8),
             "nik": RawField("PRIVATE", 1),
         }
@@ -109,13 +110,21 @@ def test_sim_all_fields_from_combined_labels():
     assert out["tanggal_lahir"].value == "1999-05-17"
     assert out["masa_berlaku"].value == "2030-05-17"
     assert out["golongan_sim"].value == "B I"
+    assert out["diterbitkan_oleh"].value == "JATIM"
     assert "nik" not in out
+
+
+def test_sim_standalone_blood_group_label_is_adapted():
+    out = adapt_sim({"golongan_darah": RawField("O+", 0.9)})
+
+    assert out["golongan_darah"].value == "O+"
+    assert label_lookup("SIM")["golongan_darah"] == "golongan_darah"
 
 
 def test_sim_name_holding_birth_line_is_missing_not_wrong():
     out = adapt_sim(
         {
-            "nama_lengkap": RawField("2. KOTA CONTOH 23-06-1999", 0.8),
+            "nama_lengkap": RawField("LAMONGAN 23-06-1089", 0.8),
             "tempat_lahir, tanggal-lahir": RawField("3. KOTA CONTOH, 23-06-1999", 0.99),
         }
     )
@@ -129,7 +138,7 @@ def test_ktm_all_fields_and_alphanumeric_nim():
         {
             "nim": RawField(" ab 00123 ", 0.4),
             "nama": RawField("contoh", 0.8),
-            "kampus": RawField("kampus sintetis", 0.8),
+            "kampus": RawField("POLTEKKA", 0.8),
             "jurusan": RawField("d-iv t. contoh", 0.8),
             "masa_berlaku": RawField("O8/27", 0.8),
         }
@@ -137,6 +146,7 @@ def test_ktm_all_fields_and_alphanumeric_nim():
     assert set(out) == set(CONTRACT_FIELDS[DocumentType.KTM])
     assert out["nomor_dokumen"].value == "AB00123"
     assert out["nomor_dokumen"].confidence == 0.4
+    assert out["kampus"].value == "POLITEKNIK NEGERI MALANG"
     assert out["masa_berlaku"].value == "08/27"
     assert out["jurusan"].value == "D-IV T. CONTOH"
 

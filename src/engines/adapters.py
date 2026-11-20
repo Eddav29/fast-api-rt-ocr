@@ -40,6 +40,7 @@ SIM_ALIASES = {
         "tempat_tanggal_lahir",
         "tempat_lahir_tanggal_lahir",
     ),
+    "golongan_darah": ("golongan_darah", "gol_darah"),
     "golongan_darah,jenis_kelamin": ("golongan_darah,jenis_kelamin",),
     "tempat_lahir": ("tempat_lahir",),
     "tanggal_lahir": ("tanggal_lahir",),

@@ -7,7 +7,7 @@ from src.ocr.schemas import FieldValue
 def adapt(native: dict[str, RawField]) -> dict[str, FieldValue]:
     out: dict[str, FieldValue] = {}
     put(out, native, "nama_lengkap", "nama", n.to_name)
-    put(out, native, "kampus", "kampus", n.to_plain)
+    put(out, native, "kampus", "kampus", n.to_campus)
     put(out, native, "jurusan", "jurusan", n.to_plain)
     put(out, native, "masa_berlaku", "masa_berlaku", n.to_month_year)
     if (nim := native.get("nim")) and nim.value:
