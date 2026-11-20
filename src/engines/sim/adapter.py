@@ -30,7 +30,7 @@ def adapt(native: dict[str, RawField]) -> dict[str, FieldValue]:
             blood = re.split(r"\s*[-\u2013]\s*", combined.value, maxsplit=1)[0]
         native.setdefault("golongan_darah", RawField(blood, combined.confidence))
     out: dict[str, FieldValue] = {}
-    put(out, native, "nama_lengkap", "nama_lengkap", n.to_plain)
+    put(out, native, "nama_lengkap", "nama_lengkap", n.to_name)
     put(out, native, "tempat_lahir", "tempat_lahir", n.to_plain)
     put(out, native, "tanggal_lahir", "tanggal_lahir", n.to_iso_date)
     put(out, native, "golongan_darah", "golongan_darah", n.to_blood)

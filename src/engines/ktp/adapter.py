@@ -12,7 +12,7 @@ def adapt(native: dict[str, RawField]) -> dict[str, FieldValue]:
         native.setdefault("tanggal_lahir", RawField(date, ttl.confidence))
     out: dict[str, FieldValue] = {}
     put(out, native, "nik", "nik", n.to_nik)
-    put(out, native, "nama_lengkap", "nama", n.to_plain)
+    put(out, native, "nama_lengkap", "nama", n.to_name)
     put(out, native, "tempat_lahir", "tempat_lahir", n.to_plain)
     put(out, native, "tanggal_lahir", "tanggal_lahir", n.to_iso_date)
     put(out, native, "jenis_kelamin", "jenis_kelamin", n.to_gender)

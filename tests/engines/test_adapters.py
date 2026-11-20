@@ -112,6 +112,18 @@ def test_sim_all_fields_from_combined_labels():
     assert "nik" not in out
 
 
+def test_sim_name_holding_birth_line_is_missing_not_wrong():
+    out = adapt_sim(
+        {
+            "nama_lengkap": RawField("2. KOTA CONTOH 23-06-1999", 0.8),
+            "tempat_lahir, tanggal-lahir": RawField("3. KOTA CONTOH, 23-06-1999", 0.99),
+        }
+    )
+    assert "nama_lengkap" not in out
+    assert out["tempat_lahir"].value == "KOTA CONTOH"
+    assert out["tanggal_lahir"].value == "1999-06-23"
+
+
 def test_ktm_all_fields_and_alphanumeric_nim():
     out = adapt_ktm(
         {

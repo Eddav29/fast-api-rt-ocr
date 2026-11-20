@@ -25,6 +25,14 @@ def test_gender(raw, expected):
     assert n.to_gender(raw, 0.8).value == expected
 
 
+def test_name_rejects_other_lines_and_strips_noise():
+    assert n.to_name("  budi   s.  santoso ", 0.8).value == "BUDI S. SANTOSO"
+    assert n.to_name("BUD1 5ANTOSO", 0.8).value == "BUDI SANTOSO"
+    assert n.to_name("KOTA CONTOH 23-06-1999", 0.8) is None
+    assert n.to_name("12", 0.8) is None
+    assert n.to_name("", 0.8) is None
+
+
 def test_extended_normalizers():
     assert n.to_blood("AB", 0.8).value == "AB"
     assert n.to_blood("4", 0.8).value == "A"

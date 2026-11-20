@@ -21,6 +21,7 @@ _RELIGIONS = {
     "BUDHA": "Buddha",
     "KONGHUCU": "Konghucu",
 }
+_NAME_DIGIT_FIX = str.maketrans({"0": "O", "1": "I", "5": "S", "8": "B"})
 _CITIZENSHIPS = ("WNI", "WNA")
 _LICENSE_CLASSES = (
     "A",
@@ -97,6 +98,19 @@ def split_ttl(raw: str) -> tuple[str, str]:
 
 def to_plain(raw: str, conf: float) -> FieldValue:
     return FieldValue(value=" ".join(raw.split()).upper() or None, confidence=conf)
+
+
+def to_name(raw: str, conf: float) -> FieldValue | None:
+    """A person's name never contains digits: digits mean another line was read.
+
+    Returning a wrong name to the RT system is worse than reporting it missing.
+    """
+    text = " ".join(raw.upper().split())
+    if len(re.findall(r"\d", text)) >= 2:
+        return None
+    text = text.translate(_NAME_DIGIT_FIX)
+    text = " ".join(re.sub(r"[^A-Z\s.'\-]", "", text).split()).strip(" .-'")
+    return FieldValue(value=text, confidence=conf) if text else None
 
 
 def strip_prefix(prefix: str):
