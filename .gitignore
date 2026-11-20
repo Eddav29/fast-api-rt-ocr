@@ -1,5 +1,8 @@
 # Private models and source photographs
 /model/
+/tests/test-images/
+# Notebooks can embed private document images and OCR output.
+/ipynb/
 *.pt
 *.onnx
 *.pdparams
