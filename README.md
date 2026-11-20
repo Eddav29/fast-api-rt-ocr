@@ -1,8 +1,7 @@
 # FastAPI OCR — KTP / SIM / KTM
 
 Layanan FastAPI tanpa database untuk `POST /v1/ocr/extract`. Inferensi memakai
-bobot YOLO lokal per jenis dokumen dan **satu PaddleOCR Indonesia PP-OCRv6 per
-worker**. Semua proses gambar dan OCR berlangsung lokal; gambar tidak dikirim
+bobot YOLO lokal per jenis dokumen dan **satu pembaca teks PP-OCRv6 per worker**. Semua proses gambar dan OCR berlangsung lokal; gambar tidak dikirim
 ke penyedia model.
 
 ## Arsitektur MVC untuk API JSON
@@ -30,7 +29,7 @@ src/
     exceptions.py
   engines/
     registry.py           # pemuatan, readiness, lifecycle
-    paddle.py             # shared PaddleOCR id / PP-OCRv6
+    paddle.py             # shared TextRecognition PP-OCRv6_medium_rec
     yolo.py                # deteksi kartu dan ROI field kontrak
     preprocessing.py
     adapters.py           # alias label YOLO dan utilitas adapter
@@ -48,12 +47,15 @@ Bobot YOLO yang digunakan, **bukan bagian dari Git**:
 - `model/ktm/best_ktm_yolo26n.pt`.
 
 Ketiga notebook melatih YOLO untuk lokasi field. PaddleOCR adalah pembaca teks
-pretrained. Sesuai keputusan konfigurasi bersama, seluruh engine memakai
-`PaddleOCR(lang="id", ocr_version="PP-OCRv6")`, dengan
-`PP-OCRv6_medium_rec` yang juga dipilih jalur utama notebook KTP. Layanan memakai
-pipeline lengkap agar ROI dengan beberapa baris tetap dapat dibaca. Ini bukan
-mode `TextRecognition` recognition-only notebook KTP, dan bukan lagi PP-OCRv4
-bahasa Inggris notebook KTM; waktu proses dan hasil SIM/KTM perlu dievaluasi ulang.
+pretrained. Sesuai keputusan konfigurasi bersama, seluruh engine memakai satu
+`TextRecognition(model_name="PP-OCRv6_medium_rec")`, jalur utama notebook KTP
+(model yang sama dengan yang dipilih `PaddleOCR(lang="id")`). Mode ini hanya
+mengenali teks: YOLO sudah menentukan lokasi field, sehingga deteksi teks tidak
+perlu diulang. Pada sampel KTM 16 MP, waktunya turun dari sekitar 58 detik
+(pipeline lengkap) menjadi sekitar 4 detik. Konsekuensinya satu ROI dianggap satu
+baris teks; ROI yang membungkus dua baris (misalnya nama panjang pada SIM) belum
+diuji dan dapat terbaca kurang baik. SIM pada notebook memakai PaddleOCR penuh
+(PP-OCRv5), KTM memakai PP-OCRv4 bahasa Inggris; hasilnya dapat berbeda.
 
 Versi paket `paddleocr==3.7.0` berbeda dari versi model `PP-OCRv6`.
 Bobot deteksi/pengenal teks Paddle diunduh saat persiapan awal dan dicache oleh
@@ -133,13 +135,18 @@ field lain. NIK hanya dikembalikan untuk KTP dan sama dengan nomor dokumennya.
 NIM alfanumerik dipertahankan. Alamat, agama, nomor KK, dan field di luar kontrak
 tidak di-OCR oleh pipeline layanan dan tidak dikembalikan.
 
-Gambar harus memiliki sisi panjang >= 800 dan sisi pendek >= 500 piksel.
+Gambar harus memiliki sisi panjang >= 800 dan sisi pendek >= 500 piksel (aturan
+TDD). Untuk uji lokal dengan gambar lebih kecil, turunkan lewat environment
+(`MIN_LONG_SIDE`, `MIN_SHORT_SIDE`) tanpa mengubah kode; nilai bawaan tetap TDD.
 Default batas file 5.500.000 byte dan resolusi maksimum 20 juta piksel.
 Multipart dibatasi saat streaming dan tidak boleh rollover ke disk.
 
 Kualitas gagal menghasilkan HTTP 200 `quality_failed`, `fields={}`, dengan alasan
-`blur`, `too_dark`, atau `too_bright`. Threshold awal **belum terkalibrasi**.
-Tidak ada retry internal.
+`blur`, `too_dark`, atau `too_bright`. Ketajaman diukur (variansi Laplacian) pada
+gambar yang dinormalkan ke sisi panjang 1000 piksel, karena nilai pada resolusi
+asli turun drastis untuk foto kamera 12-16 MP dan menandai foto tajam sebagai
+`blur`. Threshold awal **belum terkalibrasi**; ubah lewat `BLUR_MIN_LAPLACIAN_VAR`,
+`DARK_MAX_MEAN`, `BRIGHT_MIN_MEAN` bila perlu. Tidak ada retry internal.
 
 | HTTP | Kode |
 |---|---|
@@ -194,22 +201,30 @@ alasan untuk menurunkan validasi produksi.
 
 ### Hasil smoke lokal awal (bukan pengukuran akurasi)
 
-| Sampel | Endpoint asli | Uji engine langsung |
-|---|---|---|
-| KTP | 200 ok, 7 field, sekitar 13 detik | 7 field, sekitar 16 detik |
-| SIM | 422: gambar 647x425, di bawah minimum | Tidak ada field kontrak terdeteksi; YOLO hanya mendeteksi kartu dan alamat |
-| KTM | 200 quality_failed: blur | 3 field, sekitar 58 detik, **di atas anggaran 25 detik** |
+Endpoint asli (SIM dijalankan dengan `MIN_LONG_SIDE=600 MIN_SHORT_SIDE=400`
+karena sampelnya 647x425):
 
-Ketiga model berhasil dimuat. Startup cache hangat sekitar 50 detik dan RSS satu
-worker setelah load sekitar 842–844 MiB pada mesin pengujian. Ini **bukan peak
+| Sampel | Hasil |
+|---|---|
+| KTP | 200 ok, 7 field kontrak, sekitar 6 detik |
+| SIM | 200 ok, **0 field**: pada sampel ini YOLO hanya menemukan alamat dan kartu |
+| KTM | 200 ok, 3 field, sekitar 4 detik (sebelumnya `quality_failed` blur dan 58 detik) |
+
+Pada sampel SIM, detektor kartu memotong sebagian kartu (rasio kotak 2,1 padahal
+kartu SIM sekitar 1,6) sehingga sebagian besar field hilang, dengan logika yang
+sama seperti notebook. Pengujian harus diulang dengan foto SIM nyata beresolusi
+memadai. Bacaan `kampus` KTM pada sampel ini juga tidak akurat (teks pada logo).
+
+Ketiga model berhasil dimuat. Startup cache hangat sekitar 37–50 detik dan RSS satu
+worker setelah load sekitar 775–844 MiB pada mesin pengujian. Ini **bukan peak
 RAM** saat inferensi dan bukan pengukuran dua worker. Angka bergantung perangkat.
 Tidak ada ground truth teranotasi yang dibandingkan, sehingga kelengkapan field
 bukan bukti kebenaran isinya.
 
-**Belum siap dinyatakan lulus rilis untuk ketiga dokumen:** perlu sampel SIM
-resolusi memadai, evaluasi deteksi SIM, kalibrasi blur KTM dari dataset nyata,
-serta optimasi/perangkat yang membuat PP-OCRv6 memenuhi batas waktu. Jangan
-menaikkan timeout atau menurunkan ambang kualitas semata agar smoke test lulus.
+**Belum siap dinyatakan lulus rilis:** perlu foto SIM nyata, kalibrasi ambang
+kualitas dari banyak sampel (KTM uji berada tipis di atas ambang blur dan
+rerata terang), dan evaluasi akurasi per field dengan ground truth. Jangan
+menurunkan ambang kualitas semata agar smoke test lulus.
 
 ## Batas lingkup
 
