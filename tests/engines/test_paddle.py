@@ -17,10 +17,10 @@ def stub_torch(monkeypatch):
     return calls
 
 
-def test_shared_indonesian_v6_initializes_and_warms_up_once(monkeypatch, stub_torch):
+def test_shared_recognition_only_ppocrv6_initializes_and_warms_up_once(monkeypatch, stub_torch):
     instances = []
 
-    class Pipeline:
+    class Recognizer:
         def __init__(self, **kwargs):
             self.options, self.calls = kwargs, 0
             instances.append(self)
@@ -28,18 +28,18 @@ def test_shared_indonesian_v6_initializes_and_warms_up_once(monkeypatch, stub_to
         def predict(self, image):
             self.calls += 1
             assert isinstance(image, np.ndarray)
-            assert image.min() == 0  # Synthetic text, not a blank no-recognition warmup.
-            yield {"rec_texts": ["CONTOH"], "rec_scores": [0.9]}
+            assert image.min() == 0  # Synthetic text, never a private sample.
+            yield {"rec_text": "CONTOH", "rec_score": 0.9}
 
     monkeypatch.setitem(sys.modules, "paddle", SimpleNamespace(set_flags=lambda flags: None))
-    monkeypatch.setitem(sys.modules, "paddleocr", SimpleNamespace(PaddleOCR=Pipeline))
+    monkeypatch.setitem(sys.modules, "paddleocr", SimpleNamespace(TextRecognition=Recognizer))
     reader = SharedPaddleOCR(2)
     reader.load()
     reader.load()
     assert len(instances) == 1
-    assert instances[0].options["lang"] == "id"
-    assert instances[0].options["ocr_version"] == "PP-OCRv6"
+    assert instances[0].options["model_name"] == "PP-OCRv6_medium_rec"
     assert instances[0].options["device"] == "cpu"
+    assert instances[0].options["enable_mkldnn"] is False
     assert instances[0].calls == 1
     assert stub_torch == [2]
     reader.close()
@@ -51,18 +51,18 @@ def test_all_document_engines_share_one_reader():
     assert all(engine._paddle is registry._paddle for engine in registry._engines.values())
 
 
-def test_parser_handles_nested_results_and_invalid_scores():
+def test_parser_handles_results_and_invalid_scores():
     result = SharedPaddleOCR._parse(
         [
-            {
-                "res": {
-                    "rec_texts": ["CONTOH", "", "INVALID", "UJIAN"],
-                    "rec_scores": [0.8, 0.5, float("nan"), 1.2],
-                }
-            }
+            {"rec_text": "CONTOH", "rec_score": 0.8},
+            {"res": {"rec_text": "UJIAN", "rec_score": 1.2}},
+            {"rec_text": "", "rec_score": 0.5},
+            {"rec_text": "NAN", "rec_score": float("nan")},
+            {"rec_text": "TANPA SKOR"},
         ]
     )
     assert result == RawField("CONTOH UJIAN", 0.9)
+    assert SharedPaddleOCR._parse([]) == RawField(None, 0.0)
 
 
 def test_startup_failure_is_sanitized(monkeypatch):
@@ -70,7 +70,7 @@ def test_startup_failure_is_sanitized(monkeypatch):
         raise RuntimeError("SECRET-SYNTHETIC-EXCEPTION")
 
     monkeypatch.setitem(sys.modules, "paddle", SimpleNamespace(set_flags=lambda flags: None))
-    monkeypatch.setitem(sys.modules, "paddleocr", SimpleNamespace(PaddleOCR=fail))
+    monkeypatch.setitem(sys.modules, "paddleocr", SimpleNamespace(TextRecognition=fail))
     reader = SharedPaddleOCR()
     with pytest.raises(EngineLoadError) as error:
         reader.load()

@@ -119,7 +119,8 @@ class YoloOcrEngine:
                 if index not in card_ids:
                     continue
                 key = (box[2] - box[0]) * (box[3] - box[1]) if self.DOCUMENT == "KTM" else score
-                candidate = crop(image, box, 0.02, 0.02)
+                padding = 0.02 if self.DOCUMENT == "KTM" else 0.03
+                candidate = crop(image, box, padding, padding)
                 if candidate is not None and key > best_key:
                     selected, best_key = candidate, key
         # Standalone pipelines also fall back to input when no card is found.

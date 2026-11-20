@@ -1,4 +1,9 @@
-"""Shared Indonesian PP-OCRv6, matching the KTP notebook's recognition model."""
+"""Shared PP-OCRv6 recognition-only reader, as used by the KTP notebook.
+
+YOLO already localises each field, so text detection is skipped: one ROI is one
+text line. ``PP-OCRv6_medium_rec`` is the same recogniser PaddleOCR selects for
+``lang="id"``.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +13,8 @@ from collections.abc import Mapping
 from threading import RLock
 
 from .base import EngineInferenceError, EngineLoadError, RawField
+
+REC_MODEL = "PP-OCRv6_medium_rec"
 
 
 class SharedPaddleOCR:
@@ -47,28 +54,21 @@ class SharedPaddleOCR:
                 try:
                     paddle.set_flags({"FLAGS_use_mkldnn": False, "FLAGS_enable_pir_api": False})
                 except (ValueError, RuntimeError):
-                    # Some v3 builds do not expose all flags; constructor still
-                    # explicitly disables oneDNN below, as in the standalone.
                     pass
-                from paddleocr import PaddleOCR
+                from paddleocr import TextRecognition
 
-                pipeline = PaddleOCR(
-                    lang="id",
-                    ocr_version="PP-OCRv6",
+                pipeline = TextRecognition(
+                    model_name=REC_MODEL,
                     device="cpu",
                     enable_mkldnn=False,
                     cpu_threads=self.cpu_threads,
-                    use_doc_orientation_classify=False,
-                    use_doc_unwarping=False,
-                    use_textline_orientation=False,
                 )
-                # A blank image can skip recognition entirely. Synthetic text warms
-                # both detection and recognition without touching private samples.
-                warmup = np.full((96, 480, 3), 255, dtype=np.uint8)
+                # Synthetic text, so no private sample is needed for warm-up.
+                warmup = np.full((64, 480, 3), 255, dtype=np.uint8)
                 cv2.putText(
                     warmup,
                     "CONTOH 0123456789",
-                    (12, 60),
+                    (8, 44),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     1.0,
                     (0, 0, 0),
@@ -85,26 +85,15 @@ class SharedPaddleOCR:
     def _parse(results) -> RawField:
         texts, scores = [], []
         for result in results:
-            if isinstance(result, Mapping):
-                data = result.get("res", result)
-            else:
-                data = getattr(result, "json", None)
-                if callable(data):
-                    data = data()
-                if isinstance(data, Mapping):
-                    data = data.get("res", data)
-                else:
-                    data = {
-                        "rec_texts": getattr(result, "rec_texts", ()),
-                        "rec_scores": getattr(result, "rec_scores", ()),
-                    }
-            for text, score in zip(
-                data.get("rec_texts", ()), data.get("rec_scores", ()), strict=True
-            ):
-                text, score = str(text).strip(), float(score)
-                if text and math.isfinite(score):
-                    texts.append(text)
-                    scores.append(max(0.0, min(1.0, score)))
+            data = result.get("res", result) if isinstance(result, Mapping) else {}
+            text = str(data.get("rec_text") or "").strip()
+            try:
+                score = float(data.get("rec_score"))
+            except (TypeError, ValueError):
+                continue
+            if text and math.isfinite(score):
+                texts.append(text)
+                scores.append(max(0.0, min(1.0, score)))
         return RawField(" ".join(texts) or None, sum(scores) / len(scores) if scores else 0.0)
 
     def read(self, image) -> RawField:
