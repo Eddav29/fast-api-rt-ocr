@@ -1,4 +1,4 @@
-"""Native detector labels; aliases never enlarge the public field contract."""
+"""Native detector labels. Adapters still filter output to CONTRACT_FIELDS."""
 
 import re
 from collections.abc import Callable, Mapping
@@ -19,6 +19,17 @@ KTP_ALIASES = {
     "tanggal_lahir": ("tanggal_lahir", "tgl_lahir"),
     "jenis_kelamin": ("jenis_kelamin", "kelamin", "gender"),
     "status_perkawinan": ("status_perkawinan", "status_kawin", "perkawinan"),
+    "golongan_darah": ("golongan_darah", "gol_darah"),
+    "alamat": ("alamat",),
+    "rt_rw": ("rt_rw", "rtrw"),
+    "kelurahan_desa": ("kelurahan_desa", "kel_desa", "kelurahan", "desa"),
+    "kecamatan": ("kecamatan",),
+    "agama": ("agama",),
+    "pekerjaan": ("pekerjaan",),
+    "kewarganegaraan": ("kewarganegaraan",),
+    "berlaku_hingga": ("berlaku_hingga", "masa_berlaku"),
+    "kota_kabupaten": ("kota_kabupaten", "kabupaten_kota"),
+    "provinsi": ("provinsi",),
     "__card__": ("ktp", "kartu_ktp", "ktp_card", "kartu_tanda_penduduk"),
 }
 SIM_ALIASES = {
@@ -33,12 +44,19 @@ SIM_ALIASES = {
     "tempat_lahir": ("tempat_lahir",),
     "tanggal_lahir": ("tanggal_lahir",),
     "jenis_kelamin": ("jenis_kelamin",),
+    "alamat": ("alamat",),
+    "pekerjaan": ("pekerjaan",),
+    "masa_berlaku": ("masa_berlaku",),
+    "diterbitkan_oleh": ("diterbitkan_oleh",),
+    "golongan_sim": ("golongan_sim",),
     "__card__": ("kartu_sim", "sim_card", "sim"),
 }
 KTM_ALIASES = {
     "nama": ("nama", "nama_lengkap"),
     "nim": ("nim",),
     "kampus": ("kampus",),
+    "jurusan": ("jurusan",),
+    "masa_berlaku": ("masa_berlaku",),
     "__card__": ("kartu_ktm", "ktm_card", "ktm"),
 }
 

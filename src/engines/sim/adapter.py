@@ -25,11 +25,21 @@ def adapt(native: dict[str, RawField]) -> dict[str, FieldValue]:
         match = re.search(r"\b(PRIA|WANITA|LAKI[\s-]*LAKI|PEREMPUAN)\b", text)
         if match:
             native.setdefault("jenis_kelamin", RawField(match.group(), combined.confidence))
+            blood = combined.value[: match.start()]
+        else:
+            blood = re.split(r"\s*[-\u2013]\s*", combined.value, maxsplit=1)[0]
+        native.setdefault("golongan_darah", RawField(blood, combined.confidence))
     out: dict[str, FieldValue] = {}
     put(out, native, "nama_lengkap", "nama_lengkap", n.to_plain)
     put(out, native, "tempat_lahir", "tempat_lahir", n.to_plain)
     put(out, native, "tanggal_lahir", "tanggal_lahir", n.to_iso_date)
+    put(out, native, "golongan_darah", "golongan_darah", n.to_blood)
     put(out, native, "jenis_kelamin", "jenis_kelamin", n.to_gender)
+    put(out, native, "alamat", "alamat", n.to_plain)
+    put(out, native, "pekerjaan", "pekerjaan", n.to_plain)
+    put(out, native, "masa_berlaku", "masa_berlaku", n.to_date_in_text)
+    put(out, native, "diterbitkan_oleh", "diterbitkan_oleh", n.to_plain)
+    put(out, native, "golongan_sim", "golongan_sim", n.to_license_class)
     if (number := native.get("no_sim")) and number.value:
         value = n.digits_only(number.value)
         if value:

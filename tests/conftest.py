@@ -37,7 +37,22 @@ class FakeEngine:
             "no_sim": RawField("00123456789012", 0.9),
             "nim": RawField("AB00123", 0.9),
             "kampus": RawField("KAMPUS SINTETIS", 0.8),
-            "alamat": RawField("PRIVATE", 1),
+            "golongan_darah": RawField("O", 0.9),
+            "golongan_darah,jenis_kelamin": RawField("O - PRIA", 0.9),
+            "alamat": RawField("JL CONTOH NO 1", 0.9),
+            "rt_rw": RawField("001/002", 0.9),
+            "kelurahan_desa": RawField("DESA CONTOH", 0.9),
+            "kecamatan": RawField("KEC CONTOH", 0.9),
+            "agama": RawField("ISLAM", 0.9),
+            "pekerjaan": RawField("PELAJAR/MAHASISWA", 0.9),
+            "kewarganegaraan": RawField("WNI", 0.9),
+            "berlaku_hingga": RawField("SEUMUR HIDUP", 0.9),
+            "kota_kabupaten": RawField("KOTA CONTOH", 0.9),
+            "provinsi": RawField("PROVINSI JAWA CONTOH", 0.9),
+            "masa_berlaku": RawField("31-01-2030", 0.9),
+            "diterbitkan_oleh": RawField("POLRES CONTOH", 0.9),
+            "golongan_sim": RawField("B I", 0.9),
+            "jurusan": RawField("TEKNIK CONTOH", 0.9),
         }
 
     def adapt(self, native):

@@ -25,6 +25,26 @@ def test_gender(raw, expected):
     assert n.to_gender(raw, 0.8).value == expected
 
 
+def test_extended_normalizers():
+    assert n.to_blood("AB", 0.8).value == "AB"
+    assert n.to_blood("4", 0.8).value == "A"
+    assert n.to_blood("-", 0.8) is None
+    assert n.to_religion("KATHOLIK", 0.8).value == "Katolik"
+    assert n.to_religion("ZZZZ", 0.8) is None
+    assert n.to_citizenship("WNI", 0.8).value == "WNI"
+    assert n.to_rt_rw("RT 001 RW 002", 0.8).value == "001/002"
+    assert n.to_rt_rw("001", 0.8) is None
+    assert n.to_license_class("B II UMUM", 0.8).value == "B II UMUM"
+    assert n.to_license_class("BII", 0.8).value == "B II"
+    assert n.to_date_in_text("BERLAKU 17-05-2030", 0.8).value == "2030-05-17"
+    assert n.to_date_in_text("tanpa tanggal", 0.8) is None
+    assert n.to_validity("SEUMUR HIDUP", 0.8).value == "SEUMUR HIDUP"
+    assert n.to_validity("17-05-2030", 0.8).value == "2030-05-17"
+    assert n.to_month_year("08-27", 0.8).value == "08/27"
+    assert n.to_month_year("1327", 0.8) is None
+    assert n.strip_prefix("PROVINSI")("provinsi jawa timur", 0.8).value == "JAWA TIMUR"
+
+
 def test_marital_and_split_ttl():
     assert n.to_marital("cerai   hidup", 0.8).value == "Cerai Hidup"
     assert n.to_marital("unknown", 0.8) is None
