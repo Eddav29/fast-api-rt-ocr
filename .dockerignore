@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+!.env.example
+.venv
+__pycache__
+.pytest_cache
+.ruff_cache
+model
+!dataset/
+!dataset/ocr_reference_data.json
+ipynb
+*.zip
+*.log
