@@ -13,7 +13,7 @@ class OcrConfig(BaseSettings):
     MIN_LONG_SIDE: int = Field(default=800, gt=0)
     MIN_SHORT_SIDE: int = Field(default=500, gt=0)
     MAX_IMAGE_PIXELS: int = Field(default=20_000_000, gt=0)
-    OCR_MAX_SECONDS: float = Field(default=25, gt=0)
+    OCR_MAX_SECONDS: float = Field(default=60, gt=0)
     BUSY_RETRY_AFTER_S: int = Field(default=2, ge=1)
     BLUR_MIN_LAPLACIAN_VAR: float = Field(default=25, ge=0)
     DARK_MAX_MEAN: float = Field(default=60, ge=0, le=255)

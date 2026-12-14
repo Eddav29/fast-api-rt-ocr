@@ -57,8 +57,9 @@ class SharedPaddleOCR:
                     pass
                 from paddleocr import TextRecognition
 
+                model_name = os.getenv("PADDLE_REC_MODEL", REC_MODEL).strip() or REC_MODEL
                 pipeline = TextRecognition(
-                    model_name=REC_MODEL,
+                    model_name=model_name,
                     device="cpu",
                     enable_mkldnn=False,
                     cpu_threads=self.cpu_threads,

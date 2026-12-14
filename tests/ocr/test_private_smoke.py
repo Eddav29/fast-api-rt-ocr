@@ -1,7 +1,7 @@
 import subprocess
 import sys
 
-from scripts import smoke_test
+from  import smoke_test
 
 
 def test_quiet_backends_hides_python_and_native_output():

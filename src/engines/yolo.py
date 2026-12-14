@@ -120,7 +120,15 @@ class YoloOcrEngine:
             for index, score, box in self._boxes(predictions):
                 if index not in card_ids:
                     continue
-                key = (box[2] - box[0]) * (box[3] - box[1]) if self.DOCUMENT == "KTM" else score
+                width = box[2] - box[0]
+                height = box[3] - box[1]
+                if self.DOCUMENT == "SIM":
+                    if min(width, height) <= 0:
+                        continue
+                    aspect_ratio = max(width, height) / min(width, height)
+                    if not 1.35 <= aspect_ratio <= 1.9:
+                        continue
+                key = width * height if self.DOCUMENT == "KTM" else score
                 padding = 0.02 if self.DOCUMENT == "KTM" else 0.03
                 candidate = crop(image, box, padding, padding)
                 if candidate is not None and key > best_key:

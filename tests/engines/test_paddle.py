@@ -46,6 +46,27 @@ def test_shared_recognition_only_ppocrv6_initializes_and_warms_up_once(monkeypat
     assert not reader.is_ready
 
 
+def test_recognizer_model_can_be_selected_without_changing_default(monkeypatch, stub_torch):
+    instances = []
+
+    class Recognizer:
+        def __init__(self, **kwargs):
+            instances.append(kwargs)
+
+        def predict(self, image):
+            yield {"rec_text": "CONTOH", "rec_score": 0.9}
+
+    monkeypatch.setitem(sys.modules, "paddle", SimpleNamespace(set_flags=lambda flags: None))
+    monkeypatch.setitem(sys.modules, "paddleocr", SimpleNamespace(TextRecognition=Recognizer))
+    monkeypatch.setenv("PADDLE_REC_MODEL", "PP-OCRv5_mobile_rec")
+
+    reader = SharedPaddleOCR(2)
+    reader.load()
+
+    assert instances[0]["model_name"] == "PP-OCRv5_mobile_rec"
+    reader.close()
+
+
 def test_all_document_engines_share_one_reader():
     registry = EngineRegistry(EngineSettings(_env_file=None))
     assert all(engine._paddle is registry._paddle for engine in registry._engines.values())
