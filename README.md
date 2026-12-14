@@ -88,7 +88,7 @@ Setelah konfigurasi siap:
 
 ```powershell
 $env:OMP_NUM_THREADS = "2"
-python -m uvicorn src.main:app --host 127.0.0.1 --port 8001 --workers 2
+python -m uvicorn src.main:app --host 127.0.0.1 --port 8001 --workers 1
 ```
 
 Jika tidak mengaktifkan environment, gunakan interpreter
@@ -102,11 +102,15 @@ python3 -m venv .venv
 python -m pip install -r requirements/prod.txt -r requirements/dev.txt
 cp .env.example .env
 # Isi OCR_SERVICE_KEY sebelum menjalankan layanan.
-OMP_NUM_THREADS=2 python -m uvicorn src.main:app --host 127.0.0.1 --port 8001 --workers 2
+OMP_NUM_THREADS=2 python -m uvicorn src.main:app --host 127.0.0.1 --port 8001 --workers 1
 ```
 
 `ENVIRONMENT=local` atau `staging` mengaktifkan `/docs` dan `/openapi.json`.
 Production mematikan keduanya. Kunci kosong membuat startup gagal.
+Recognizer default adalah `PP-OCRv6_medium_rec`. Untuk eksperimen lokal/staging,
+model dapat diganti tanpa mengubah kode dengan `PADDLE_REC_MODEL`; pastikan nama
+model tersedia pada versi PaddleOCR yang terpasang. Model yang tidak didukung akan
+membuat startup gagal secara aman.
 `GET /health` mengembalikan status engine; readiness terganggu menghasilkan 503.
 Pemuatan tiga YOLO dan Paddle hanya satu kali per worker, dengan warm-up.
 Pada Windows, Torch sengaja diimpor sebelum Paddle untuk mencegah konflik DLL.
@@ -175,7 +179,7 @@ yang sedikit lembut; nilai ini **belum dikalibrasi pada foto lapangan**. Ubah le
 | 504 | ocr_timeout |
 | 500 | internal_error |
 
-Satu OCR per worker, tanpa antrean. Respons 504 diberikan setelah 25 detik, tetapi
+Satu OCR per worker, tanpa antrean. Respons 504 diberikan setelah 60 detik, tetapi
 thread CPU tidak dapat dihentikan paksa. Worker tetap sibuk sampai inferensi lama
 benar-benar selesai. Shutdown menunggu thread sebelum melepas model.
 
@@ -232,9 +236,10 @@ kartu SIM sekitar 1,6) sehingga sebagian besar field hilang, dengan logika yang
 sama seperti notebook. Pengujian harus diulang dengan foto SIM nyata beresolusi
 memadai. Bacaan `kampus` KTM pada sampel ini juga tidak akurat (teks pada logo).
 
-Ketiga model berhasil dimuat. Startup cache hangat sekitar 37–50 detik dan RSS satu
-worker setelah load sekitar 775–844 MiB pada mesin pengujian. Ini **bukan peak
-RAM** saat inferensi dan bukan pengukuran dua worker. Angka bergantung perangkat.
+Ketiga model berhasil dimuat. Deployment Compose saat ini memakai satu worker.
+Startup cache hangat sekitar 37–50 detik dan RSS satu worker setelah load sekitar
+775–844 MiB pada mesin pengujian. Ini **bukan peak RAM** saat inferensi. Angka
+bergantung perangkat.
 Tidak ada ground truth teranotasi yang dibandingkan, sehingga kelengkapan field
 bukan bukti kebenaran isinya.
 
