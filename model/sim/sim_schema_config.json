@@ -1,0 +1,37 @@
+{
+  "model_file": "best_sim_yolo26n.pt",
+  "classes": [
+    "no_sim",
+    "nama_lengkap",
+    "tempat_lahir, tanggal-lahir",
+    "golongan_darah,jenis_kelamin",
+    "alamat",
+    "pekerjaan",
+    "masa_berlaku",
+    "diterbitkan_oleh",
+    "golongan_sim",
+    "kartu_sim"
+  ],
+  "card_class": "kartu_sim",
+  "ordered_fields": [
+    "no_sim",
+    "nama_lengkap",
+    "tempat_lahir, tanggal-lahir",
+    "golongan_darah,jenis_kelamin",
+    "alamat",
+    "pekerjaan",
+    "masa_berlaku",
+    "diterbitkan_oleh",
+    "golongan_sim"
+  ],
+  "split_fields": {
+    "tempat_lahir, tanggal-lahir": [
+      "tempat_lahir",
+      "tanggal_lahir"
+    ],
+    "golongan_darah,jenis_kelamin": [
+      "golongan_darah",
+      "jenis_kelamin"
+    ]
+  }
+}

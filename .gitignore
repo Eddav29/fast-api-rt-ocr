@@ -1,14 +1,14 @@
-# Private models and source photographs
-/model/
+# Private test images and source photographs
 /tests/test-images/
 # Notebooks can embed private document images and OCR output.
 /ipynb/
-*.pt
-*.onnx
-*.pdparams
 *.jpg
 *.jpeg
 *.png
+*.webp
+# Accidental Windows / local venv artifacts
+nul
+pyvenv.cfg
 # Secrets and local environments
 .env
 .env.*

@@ -1,0 +1,4 @@
+Preprocess Mode,Mean CER (lebih rendah lebih baik),Mean WER (lebih rendah lebih baik),Exact Field Match (%),Avg PaddleOCR Conf,N Samples
+baseline_v7,0.115,0.1705,79.32,0.9345,40
+adaptive_ocr_enhanced,0.1323,0.2057,75.91,0.9116,40
+adaptive_binarized,0.2252,0.42,60.0,0.8992,40

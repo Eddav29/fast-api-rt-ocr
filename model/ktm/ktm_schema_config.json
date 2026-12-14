@@ -1,0 +1,35 @@
+{
+  "model_file": "best_ktm_yolo26n.pt",
+  "classes": [
+    "kampus",
+    "nim",
+    "nama",
+    "jurusan",
+    "masa_berlaku",
+    "kartu_ktm"
+  ],
+  "card_class": "kartu_ktm",
+  "text_fields": [
+    "kampus",
+    "nim",
+    "nama",
+    "jurusan",
+    "masa_berlaku"
+  ],
+  "prodi_polinema": [
+    "D-IV T. Informatika",
+    "D-IV S. Informasi Bisnis",
+    "D-IV T. Elektronika",
+    "D-IV Teknik Listrik",
+    "D-IV Jaringan Telekomunikasi Digital",
+    "D-IV Teknik Mesin",
+    "D-IV T. Otomotif Elektronik",
+    "D-IV Manajemen Rekayasa Konstruksi",
+    "D-IV Teknologi Kimia Industri",
+    "D-IV Akuntansi Manajemen",
+    "D-IV Keuangan",
+    "D-IV Manajemen Pemasaran",
+    "D-III Teknik Sipil",
+    "D-III Administrasi Bisnis"
+  ]
+}
